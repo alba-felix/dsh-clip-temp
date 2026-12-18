@@ -11,6 +11,7 @@ First formal release of `dsh-clip-temp`.
 
 - Formal package manifest metadata: `dsh.manifestVersion`, package exports, publish file list, keywords, `license`, `publishConfig`, and documented Node requirement.
 - Public GitHub repository metadata (`homepage`, `repository`, `bugs`) and README links to the source repository.
+- Installation instructions for `dsh plugin --profile web add dsh-clip-temp` (once published to npm) and for a local clone path install; the local-path flow was verified in an isolated DSH `0.3.0-rc.3` profile, and the packed tarball was verified in a second isolated profile (npm publication itself is still pending).
 - The project README, repository development guide, MIT license, changelog, and a zero-dependency Host smoke test.
 - A standalone transparent 36×36 clipboard icon.
 

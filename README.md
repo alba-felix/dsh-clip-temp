@@ -2,7 +2,7 @@
 
 Official-style package layout for a DeepSeek Harness plugin: long pasted text becomes a temporary TXT snapshot, a compact editable capsule in the composer, and finally a native `@file` mention when the message is sent.
 
-Current package version: **0.1.0**, the first formal release. The earlier `1.2.x` numbers were local prototype iterations of `@local/clip-temp` and are not part of this package's release history. The source is hosted at [alba-felix/dsh-clip-temp](https://github.com/alba-felix/dsh-clip-temp); this repository is not published to npm and does not replace your existing profile configuration.
+Current package version: **0.1.0**, the first formal release. The earlier `1.2.x` numbers were local prototype iterations of `@local/clip-temp` and are not part of this package's release history. The source is hosted at [alba-felix/dsh-clip-temp](https://github.com/alba-felix/dsh-clip-temp). The package is not yet published to the npm registry; install from a local clone in the meantime. This package does not replace your existing profile configuration.
 
 ## What it does
 
@@ -26,15 +26,34 @@ The declared 0.x range is a compatibility statement, not a claim that every futu
 
 ## Install
 
-This is a package-root DSH bundle: the manifest declares `dsh.bundle.patch`, `dsh.client`, and `exports`, so DSH's Plugin Manager installs it without copying files into the profile by hand.
+This is a package-root DSH bundle: the manifest declares `dsh.bundle.patch`, `dsh.client`, and `exports`, so DSH's plugin installer can add it without copying files into the profile by hand. Check that `dsh --version` meets the package's `engines.dsh` range first; `0.3.0-rc.3` is the tested CLI and host version.
 
-1. Use DSH's plugin management local-bundle install entry and point it at this repository root.
-2. Enable the installed `dsh-clip-temp` bundle.
-3. Confirm the plugin row appears in the installed list and the composer is available.
+### From npm (after publication)
+
+```powershell
+dsh plugin --profile web add dsh-clip-temp
+```
+
+`dsh-clip-temp` is not yet on the npm registry (as of 2026-12-18, `npm view dsh-clip-temp` returns 404). The command above is ready for the maintainer's publish step; it will work from npm only after the package is published.
+
+### From a local clone (available now)
+
+```powershell
+git clone https://github.com/alba-felix/dsh-clip-temp.git
+dsh plugin --profile web add .\dsh-clip-temp
+```
+
+On macOS/Linux, use the checkout path instead of `.\dsh-clip-temp` (for example, `dsh plugin --profile web add /path/to/dsh-clip-temp`). `dsh plugin` runs the install inside the selected profile and adds `dsh-clip-temp` to that profile's bundle list. A local path is installed as a `link:` dependency, so keep the clone in place and reload or restart DSH after installing. Replace `web` with another profile name if you target a different profile.
+
+You can also point the DSH Plugin Manager's local-bundle install entry at the repository root. After installation, confirm that the plugin row appears and that the composer is available. If `dsh --version` is older than the package's minimum DSH version, update the CLI first, for example:
+
+```powershell
+npm install -g @deepseek-ai/dsh@0.3.0-rc.3
+```
 
 **Migrating from `@local/clip-temp`:** disable or remove the old local plugin before enabling this package. Both register the same paste handler; enabling both at once would double-interpret a paste. Existing snapshots and the old plugin's stored files are not migrated or deleted by installing this package.
 
-Do not hand-edit the user's profile `cordis.patch.yml`; let DSH install and configure the bundle. Configuration belongs in the plugin row shown by DSH, not in this repository's example patch.
+Do not hand-edit the user's profile `cordis.patch.yml`; let DSH install and configure the bundle. Configuration belongs in the plugin or profile configuration managed by DSH, not in this repository's example patch.
 
 ## Usage
 

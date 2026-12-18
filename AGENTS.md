@@ -31,6 +31,7 @@ This is a standalone package-root DSH plugin bundle. DSH loads the Host half fro
 - `maxKeep` counts only unpinned snapshots. A file referenced by a sent message must never be deleted by automatic pruning.
 - Leaving a draft capsule via `×` does not delete the TXT. The `×` removes one reference node and one separator space without replacing the rest of the draft.
 - Keep the package portable: no developer-machine root in the bundle config, no bundled dependencies, no external network calls. Runtime `rootDir` defaults to `os.tmpdir()` and `dir` defaults to empty.
+- Keep both installation forms working: DSH CLI `dsh plugin --profile <name> add <local checkout>` (package-root `link:` dependency) and, once published by the maintainer, `dsh plugin --profile <name> add dsh-clip-temp` from npm. Keep runtime files in the `files`/`exports` manifest and never require install scripts or manual profile edits.
 - Do not edit the old profile-local source as part of repository work. The authoritative copy is this repository.
 - When editing `client.js`, keep the factory free of top-level transforms: the host's module loader injects the browser-side dependencies.
 

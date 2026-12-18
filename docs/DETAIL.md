@@ -28,6 +28,8 @@
 
 `files` 白名单发布运行所需文件；`tests/`、`AGENTS.md`、`.gitignore` 等开发文件不进入 npm tarball。README、LICENSE 由 npm 自动包含。包内没有第三方 runtime 依赖，React 与 DSH 会话 UI 包由宿主的模块加载器/客户端包提供。
 
+安装入口支持 DSH CLI 的 `dsh plugin --profile <name> add <package-or-path>`：从本地 clone 安装时，profile 写入 `link:` 依赖并把 `dsh-clip-temp` 追加到 `dsh.profile.bundles`；从 npm 安装时使用包名 `dsh-clip-temp`。当前 npm 尚未发布，需维护者登录后显式发布，本文不把 npm 安装声称为当前可用。安装范围受 `engines.dsh` 门禁约束，低于 `0.3.0-rc.3` 的 DSH CLI 会拒绝该包。
+
 ## 2. 运行时结构
 
 ### Host 半（`index.js`）
@@ -131,6 +133,13 @@ npm pack --dry-run
 ### 兼容性
 
 当前实测宿主为 DSH `0.3.0-rc.3`；客户端运行时兼容性测试曾基于该版本宿主及其自带的 Lexical `0.49.0`、React `19.3.1` 验证了引用添加、`×`/退格移除、序列化等客户端逻辑。声明范围 `>=0.3.0-rc.3 <1.0.0-0` 表示兼容意图；升级到新的 DSH 版本后应重新运行官方插件兼容评估和客户端回归，而不是假定范围内每个 0.x 版本都已实测。
+
+### 安装方式实测（2026-12-18）
+
+- 在隔离的临时 `DSH_HOME` 初始化 `web` profile 后执行 `dsh plugin --profile web add H:\Programming\Projects\2026\dsh-clip-temp`，DSH `0.3.0-rc.3` CLI 返回成功；profile 的依赖记录为 `dsh-clip-temp: link:H:/Programming/Projects/2026/dsh-clip-temp`，bundle 列表包含 `dsh-clip-temp`。
+- 另一个隔离 profile 执行 `dsh --profile installtest --dump-config`，配置树中出现 `id: dsh-clip-temp`、`name: dsh-clip-temp` 及 `threshold: 500` / `maxKeep: 200` / `enabled: true`。
+- 升级前全局 `dsh` 为 `0.2.1-rc.3`，DSH 兼容门禁按 `engines.dsh` 拒绝该包且没有写入依赖。将全局 CLI 更新到 `0.3.0-rc.3` 后通过；这属于 CLI 版本前提，不降低插件声明。自动测试不替代真实 profile 的 DSH 启动与 UI 人工检查。
+- 另将一个真实的 `npm pack` tarball 安装到全新的隔离 `web` profile：安装成功，profile 依赖为 `file:...tgz`，`--dump-config` 解析出同一插件配置。`tests/` 按 `files` 白名单不进入 tarball；用仓库中的宿主测试指向安装副本执行，manifest、Host 生命周期、快照、提及、清理与错误路径全部通过。该测试模拟 npm 分发内容，不等同于 npm 发布或真实 DSH 页面回归。
 
 ### 必须保留的人工检查
 
