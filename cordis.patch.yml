@@ -1,0 +1,8 @@
+- insert:
+    - id: dsh-clip-temp
+      name: dsh-clip-temp
+      config:
+        # rootDir 与 dir 默认留空：直接使用系统临时目录（Windows 通常为 %LOCALAPPDATA%\Temp）
+        threshold: 500
+        maxKeep: 200
+        enabled: true
