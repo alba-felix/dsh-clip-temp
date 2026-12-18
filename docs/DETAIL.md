@@ -4,7 +4,7 @@
 
 ## 1. 包契约（DSH manifestVersion 1）
 
-当前版本为 `1.2.5`。这是一个 **package-root bundle**，不需要把源码复制进 DSH profile，也不包含构建步骤。
+当前版本为 `0.1.0`，是正式插件的首个发布版本。此前的 `1.2.x` 是 `@local/clip-temp` 本地原型的迭代号，不属于正式包的发布线。这是一个 **package-root bundle**，不需要把源码复制进 DSH profile，也不包含构建步骤。
 
 | 声明 | 值 / 作用 |
 |---|---|
@@ -48,9 +48,9 @@
 
 ## 3. 稳定标识与兼容边界
 
-1.2.5 把 DSH 公共身份统一为 `dsh-clip-temp`：
+正式版 `0.1.0` 承接原型后期的改名，把 DSH 公共身份统一为 `dsh-clip-temp`：
 
-| 位置 | 1.2.5 值 |
+| 位置 | 0.1.0 值 |
 |---|---|
 | npm 包名 | `dsh-clip-temp` |
 | Host `name` | `dsh-clip-temp` |
@@ -136,9 +136,10 @@ npm pack --dry-run
 
 Host smoke 测试不加载真实 DSH 客户端、不验证实际槽位渲染或真正的文件提及发送。正式安装本包后，按需在 DSH 中刷新插件并检查：Plugin Manager 显示 `dsh-clip-temp`/图标、长文本粘贴产生胶囊、单击编辑并 `Ctrl+S`、`×` 后草稿其余文本保留且文件仍在、发送后的消息出现原生文件 chip。若仅运行自动测试，不能把这些 UI 项声称为实机通过。
 
-## 8. 本次 1.2.5 迁移记录
+## 8. 本次 0.1.0 首发记录
 
 - 将 `.dsh` profile 私有的本地 `@local/clip-temp` 迁到独立仓库并改名 `dsh-clip-temp`，成为可交给 DSH Plugin Manager 的 package-root bundle。
-- 版本号由 `1.2.4` 提升为 `1.2.5`，首次拥有正式 manifest、README、AGENTS、CHANGELOG、MIT LICENSE、透明 SVG 图标和独立 Host smoke test。
-- 保留 1.2.4 行为：默认 `os.tmpdir()`；`×` 不删文件；发送时先固定再序列化；未固定快照按 `maxKeep` 清理。
+- 正式发布线从 `0.1.0` 开始；原型末版内部曾编号 `1.2.5`，仅作为迁移来源记录，不再作为正式包版本。
+- 首次拥有正式 manifest、README、AGENTS、CHANGELOG、MIT LICENSE、透明 SVG 图标和独立 Host smoke test。
+- 保留原型行为：默认 `os.tmpdir()`；`×` 不删文件；发送时先固定再序列化；未固定快照按 `maxKeep` 清理。
 - 本仓库只做本地 git，不自动推送远程、不发布 npm；旧 profile 插件不被本仓库删除。
