@@ -2,7 +2,7 @@
 
 Official-style package layout for a DeepSeek Harness plugin: long pasted text becomes a temporary TXT snapshot, a compact editable capsule in the composer, and finally a native `@file` mention when the message is sent.
 
-Current package version: **0.1.0**, the first formal release. The earlier `1.2.x` numbers were local prototype iterations of `@local/clip-temp` and are not part of this package's release history. This repository is a local-first project; no remote, npm publication, or profile replacement is performed by this repository.
+Current package version: **0.1.0**, the first formal release. The earlier `1.2.x` numbers were local prototype iterations of `@local/clip-temp` and are not part of this package's release history. The source is hosted at [alba-felix/dsh-clip-temp](https://github.com/alba-felix/dsh-clip-temp); this repository is not published to npm and does not replace your existing profile configuration.
 
 ## What it does
 

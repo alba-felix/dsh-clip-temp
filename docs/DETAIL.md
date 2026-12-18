@@ -142,4 +142,4 @@ Host smoke 测试不加载真实 DSH 客户端、不验证实际槽位渲染或�
 - 正式发布线从 `0.1.0` 开始；原型末版内部曾编号 `1.2.5`，仅作为迁移来源记录，不再作为正式包版本。
 - 首次拥有正式 manifest、README、AGENTS、CHANGELOG、MIT LICENSE、透明 SVG 图标和独立 Host smoke test。
 - 保留原型行为：默认 `os.tmpdir()`；`×` 不删文件；发送时先固定再序列化；未固定快照按 `maxKeep` 清理。
-- 本仓库只做本地 git，不自动推送远程、不发布 npm；旧 profile 插件不被本仓库删除。
+- 本仓库的公开远程为 [alba-felix/dsh-clip-temp](https://github.com/alba-felix/dsh-clip-temp)，由维护者手动推送；不自动发布 npm，旧 profile 插件不被本仓库删除。

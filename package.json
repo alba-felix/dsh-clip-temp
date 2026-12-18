@@ -3,6 +3,14 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Clipboard Temp TXT for DeepSeek Harness: save long pasted text as a temporary TXT, manage it as a draft capsule, and send it as a pinned file mention.",
+  "homepage": "https://github.com/alba-felix/dsh-clip-temp#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alba-felix/dsh-clip-temp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/alba-felix/dsh-clip-temp/issues"
+  },
   "keywords": [
     "deepseek-harness",
     "dsh",

@@ -10,6 +10,7 @@ First formal release of `dsh-clip-temp`.
 ### Added
 
 - Formal package manifest metadata: `dsh.manifestVersion`, package exports, publish file list, keywords, `license`, `publishConfig`, and documented Node requirement.
+- Public GitHub repository metadata (`homepage`, `repository`, `bugs`) and README links to the source repository.
 - The project README, repository development guide, MIT license, changelog, and a zero-dependency Host smoke test.
 - A standalone transparent 36×36 clipboard icon.
 
