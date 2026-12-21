@@ -8,7 +8,7 @@ export const name = 'dsh-clip-temp'
 const DEFAULTS = {
   rootDir: '',
   dir: '',
-  threshold: 500,
+  threshold: 1000,
   maxKeep: 200,
   enabled: true,
 }
@@ -27,7 +27,7 @@ const NAME_RE = /^clip-\d{8}-\d{6}-[0-9a-f]{4}(?:-\d+)?\.txt$/
 export function apply(ctx, config = {}) {
   const cfg = { ...DEFAULTS, ...config }
   const disposers = []
-  const threshold = () => Math.max(1, Math.floor(Number(cfg.threshold) || 500))
+  const threshold = () => Math.max(1, Math.floor(Number(cfg.threshold) || 1000))
   const maxKeep = () => Math.max(1, Math.floor(Number(cfg.maxKeep) || 200))
   const enabled = () => cfg.enabled !== false
 
@@ -70,6 +70,7 @@ export function apply(ctx, config = {}) {
         size += c.length
         if (size > MAX_BODY_BYTES) {
           failed = true
+          chunks.length = 0
           reject(Object.assign(new Error('request body too large'), { code: 'BODY_TOO_LARGE' }))
           return
         }
@@ -223,6 +224,20 @@ export function apply(ctx, config = {}) {
     throw new Error('could not allocate a unique file name')
   }
 
+  async function readPreview(file) {
+    let handle
+    try {
+      handle = await fs.open(file, 'r')
+      const buf = Buffer.alloc(1024)
+      const { bytesRead } = await handle.read(buf, 0, buf.length, 0)
+      return buf.subarray(0, bytesRead).toString('utf8')
+    } catch {
+      return ''
+    } finally {
+      if (handle) await handle.close().catch(() => {})
+    }
+  }
+
   async function listFiles(limit = 60) {
     const dir = saveDir()
     await fs.mkdir(dir, { recursive: true })
@@ -236,11 +251,7 @@ export function apply(ctx, config = {}) {
     }))
     const rows = S.filter(Boolean).sort((a, b) => b.mtime - a.mtime).slice(0, limit)
     return Promise.all(rows.map(async (f) => {
-      let preview = ''
-      try {
-        const t = await fs.readFile(path.join(dir, f.name), 'utf8')
-        preview = t.slice(0, 160)
-      } catch { /* ignore */ }
+      const preview = await readPreview(path.join(dir, f.name))
       const label = typeof m.labels[f.name] === 'string' && m.labels[f.name]
         ? m.labels[f.name]
         : labelOf(preview)
@@ -328,7 +339,8 @@ export function apply(ctx, config = {}) {
       const name = body.name
       if (typeof name !== 'string' || !NAME_RE.test(name)) return sendJson(res, 200, { ok: false, error: 'invalid name' })
       if (typeof body.text !== 'string') return sendJson(res, 200, { ok: false, error: 'invalid text' })
-      if (body.text.length > MAX_TEXT_CHARS * 2) return sendJson(res, 200, { ok: false, error: 'text too large' })
+      const chars = Array.from(body.text).length
+      if (chars > MAX_TEXT_CHARS) return sendJson(res, 200, { ok: false, error: `text too large (max ${MAX_TEXT_CHARS} chars)` })
       try {
         const file = path.join(saveDir(), name)
         await fs.access(file)
@@ -344,7 +356,7 @@ export function apply(ctx, config = {}) {
           return l
         }).catch(() => labelOf(body.text))
         const st = await fs.stat(file)
-        sendJson(res, 200, { ok: true, name, label, size: st.size, chars: Array.from(body.text).length })
+        sendJson(res, 200, { ok: true, name, label, size: st.size, chars })
       } catch (e) {
         sendJson(res, 200, { ok: false, error: String(e && e.message || e) })
       }
