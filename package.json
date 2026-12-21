@@ -2,7 +2,7 @@
   "name": "dsh-clip-temp",
   "version": "0.1.0",
   "type": "module",
-  "description": "Clipboard Temp TXT for DeepSeek Harness: save long pasted text as a temporary TXT, manage it as a draft capsule, and send it as a pinned file mention.",
+  "description": "DeepSeek Harness plugin that saves long pasted text as a local temporary TXT snapshot, previews and edits it as a composer capsule, and sends it as a pinned native file mention.",
   "homepage": "https://github.com/alba-felix/dsh-clip-temp#readme",
   "repository": {
     "type": "git",
@@ -16,7 +16,9 @@
     "dsh",
     "dsh-plugin",
     "clipboard",
-    "temporary-files"
+    "temporary-files",
+    "draft-capsule",
+    "file-mention"
   ],
   "license": "MIT",
   "engines": {
@@ -36,6 +38,7 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
+    "assets/screenshots/*.png",
     "docs/DETAIL.md",
     "README.md",
     "LICENSE",
@@ -56,5 +59,10 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "devDependencies": {
+    "jsdom": "26.1.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

@@ -29,9 +29,10 @@ async function checkManifest() {
   assert.equal(hostPlugin.name, 'dsh-clip-temp')
   assert.equal(typeof hostPlugin.apply, 'function')
 
-  for (const relative of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'locale/en.json', 'locale/zh.json', 'README.md', 'CHANGELOG.md', 'LICENSE', 'docs/DETAIL.md']) {
+  for (const relative of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'locale/en.json', 'locale/zh.json', 'README.md', 'CHANGELOG.md', 'LICENSE', 'docs/DETAIL.md', 'assets/screenshots/01-paste-capsule.png', 'assets/screenshots/02-sent-mention-preview.png', 'assets/screenshots/03-edit-snapshot.png']) {
     await fs.access(path.join(repoRoot, relative))
   }
+  assert.ok(pkg.files.includes('assets/screenshots/*.png'), 'marketplace screenshots are included in the published package')
   const patch = await fs.readFile(path.join(repoRoot, 'cordis.patch.yml'), 'utf8')
   assert.match(patch, /id: dsh-clip-temp/)
   assert.match(patch, /name: dsh-clip-temp/)
@@ -238,6 +239,30 @@ async function checkHost() {
   }
 }
 
+async function checkDefaultThreshold() {
+  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'dsh-clip-temp-default-'))
+  const harness = makeHarness({ rootDir: tempRoot })
+  try {
+    let result = await callRoute(harness, '/api-clip-temp/list')
+    assert.equal(result.json.threshold, 1000)
+    result = await callRoute(harness, '/api-clip-temp/create', { text: 'a'.repeat(999) })
+    assert.equal(result.json.ok, false)
+    assert.equal(result.json.threshold, 1000)
+    assert.equal(result.json.chars, 999)
+
+    const exact = '😀'.repeat(1000)
+    result = await callRoute(harness, '/api-clip-temp/create', { text: exact })
+    assert.equal(result.json.ok, true)
+    assert.equal(result.json.chars, 1000, 'uses Unicode code points, not UTF-16 units')
+    assert.equal(await fs.readFile(path.join(tempRoot, result.json.name), 'utf8'), exact)
+    console.log('[smoke] default 1000-character boundary (999 rejected, 1000 accepted) OK')
+  } finally {
+    harness.dispose()
+    await fs.rm(tempRoot, { recursive: true, force: true })
+  }
+}
+
 await checkManifest()
 await checkHost()
+await checkDefaultThreshold()
 console.log('[smoke] all checks passed')

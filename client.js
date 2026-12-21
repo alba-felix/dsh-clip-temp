@@ -12,15 +12,17 @@ window.__ModuleLoader__.load({
   id: 'dsh-clip-temp',
   factory(require) {
     const React = require('react')
-    const { useState, useEffect, useRef } = React
+    const { createPortal } = require('react-dom')
+    const { useState, useEffect, useLayoutEffect, useRef } = React
     const h = React.createElement
     const SOURCE = 'clip-temp'
 
     const ui = {
       labels: {},
-      threshold: 500,
+      threshold: 1000,
       editor: null,
       toast: null,
+      sent: null,
     }
     const subs = new Set()
     function emit(patch) {
@@ -63,6 +65,7 @@ window.__ModuleLoader__.load({
     function refresh() {
       if (refreshing) return refreshing
       refreshing = (async () => {
+        let ok = false
         try {
           const d = await post('/api-clip-temp/list', {})
           const labels = {}
@@ -72,8 +75,10 @@ window.__ModuleLoader__.load({
             for (const f of d.files) labels[f.name] = f.label
           }
           emit({ labels, threshold: Number(d.threshold) || ui.threshold })
+          ok = true
         } catch { /* Host may be restarting; try again later. */ }
         finally { refreshing = null }
+        return ok
       })()
       return refreshing
     }
@@ -126,7 +131,7 @@ window.__ModuleLoader__.load({
         const label = d.label || ui.labels[name] || name
         const labels = { ...ui.labels, [name]: label }
         emit({ labels })
-        editPatch({ saving: false, dirty: false, savedAt, label, text: ui.editor.text })
+        editPatch({ saving: false, dirty: ui.editor.text !== text, savedAt, label })
       }).catch((e) => {
         if (!ui.editor || ui.editor.name !== name) return
         editPatch({ saving: false, saveError: e.message })
@@ -135,6 +140,23 @@ window.__ModuleLoader__.load({
 
     // ---- long paste interception ------------------------------------------------
     const composers = new Map() // composer card element -> { input }
+
+    function handleKeyDown(e) {
+      if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      if (e.key !== 'Backspace' && e.key !== 'Delete') return
+      const target = e.target
+      if (!(target instanceof Element)) return
+      const editorEl = target.closest('[data-composer-input][contenteditable="true"]')
+      if (!editorEl) return
+      const card = editorEl.closest('[data-composer-card]')
+      if (!card) return
+      const entry = composers.get(card)
+      if (!entry || !entry.input) return
+      if (!deleteSnapshotMention(entry.input, e.key)) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation()
+    }
 
     function handlePaste(e) {
       if (!e.clipboardData) return
@@ -149,7 +171,7 @@ window.__ModuleLoader__.load({
       const types = Array.from(e.clipboardData.types || [])
       if (types.indexOf('Files') !== -1 || types.some((t) => String(t).indexOf('image/') === 0)) return
       const text = e.clipboardData.getData('text/plain') || ''
-      const threshold = Number(ui.threshold) || 500
+      const threshold = Number(ui.threshold) || 1000
       const chars = charsOf(text)
       if (chars < threshold || !text.trim()) return
       const input = entry.input
@@ -295,6 +317,19 @@ window.__ModuleLoader__.load({
 .ct-btn.ct-danger{color:var(--dsw-alias-state-error-primary,#f06060)}
 .ct-spin{display:inline-block;width:15px;height:15px;margin-right:8px;vertical-align:-2px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;opacity:.6;animation:ct-spin .8s linear infinite}
 @keyframes ct-spin{to{transform:rotate(360deg)}}
+/* Sent-message reference: native file-chip appearance, with a snapshot preview. */
+.ct-sent-ref{display:inline;max-width:100%;margin:0 2px;padding:0 2px;border-radius:4px;color:var(--dsw-alias-state-business-primary,#3b9eff);font-weight:500;white-space:inherit;overflow-wrap:anywhere;cursor:default;outline:none}
+.ct-sent-ref:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14))}
+.ct-sent-ref:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#3b9eff);outline-offset:2px}
+.ct-sent-button{display:inline-flex;align-items:center;vertical-align:baseline;border:0;background:transparent;color:inherit;font:inherit;font-weight:inherit;line-height:inherit;cursor:pointer;padding:0 2px}
+.ct-sent-card{position:fixed;z-index:2147482600;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;border-radius:14px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.28));background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1,#1e2127));color:var(--dsw-alias-label-primary,#e8eaed);box-shadow:var(--dsw-elevation-prominent,0 12px 34px rgba(0,0,0,.35));font-family:var(--dsh-font-family,inherit);cursor:default}
+.ct-sent-card *{box-sizing:border-box}
+.ct-sent-head{flex:none;display:flex;align-items:baseline;gap:10px;padding:10px 13px 6px}
+.ct-sent-name{flex:1;min-width:0;font-size:12.5px;font-weight:600;line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct-sent-count{flex:none;font-size:11.5px;line-height:1.45;color:var(--dsw-alias-label-tertiary,#8b929c);white-space:nowrap}
+.ct-sent-body{flex:1 1 auto;min-height:42px;margin:0;padding:2px 13px 10px;border:0;background:transparent;color:inherit;font:12px/1.7 'Cascadia Mono',Consolas,'Courier New',ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;tab-size:2}
+.ct-sent-body.ct-sent-placeholder{font-family:inherit;font-size:12.5px;line-height:1.7;color:var(--dsw-alias-label-tertiary,#8b929c);padding-top:4px;padding-bottom:14px}
+.ct-sent-foot{flex:none;padding:7px 13px 9px;border-top:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.16));color:var(--dsw-alias-label-tertiary,#8b929c);font-size:11.5px;line-height:1.45}
 `
 
     // ---- capsule (hover preview) --------------------------------------------------
@@ -386,8 +421,6 @@ window.__ModuleLoader__.load({
       const open = ed !== null && ed !== undefined
       useEffect(() => {
         if (!open) return undefined
-        const ta = taRef.current
-        if (ta) { try { ta.focus({ preventScroll: true }) } catch { ta.focus() } }
         const onKey = (e) => {
           if (e.key !== 'Escape') return
           e.preventDefault()
@@ -397,7 +430,13 @@ window.__ModuleLoader__.load({
         }
         document.addEventListener('keydown', onKey, true)
         return () => { document.removeEventListener('keydown', onKey, true) }
-      }, [open, ed && ed.name])
+      }, [open])
+
+      useEffect(() => {
+        if (!open || !ed || ed.loading || ed.loadError) return
+        const ta = taRef.current
+        if (ta) { try { ta.focus({ preventScroll: true }) } catch { ta.focus() } }
+      }, [open, ed && ed.name, ed && ed.loading, ed && ed.loadError])
 
       if (!open) return null
       const chars = charsOf(ed.text)
@@ -483,16 +522,51 @@ window.__ModuleLoader__.load({
       } catch { return [] }
     }
 
+    function occEntries(input) {
+      const entries = []
+      const seen = new Set()
+      for (const occ of occOf(input)) {
+        if (!occ || occ.source !== SOURCE || typeof occ.ref !== 'string' || seen.has(occ.ref)) continue
+        seen.add(occ.ref)
+        entries.push({ name: occ.ref, label: ui.labels[occ.ref] || occ.label || occ.ref })
+      }
+      return entries
+    }
+
     function Anchor(props) {
       const { sessionId, input } = props
       const [, force] = useState(0)
       const anchorRef = useRef(null)
+      const entryKeyRef = useRef('')
       useEffect(() => subscribe(() => force((v) => v + 1)), [])
       useEffect(() => {
         const state = input && input.state
         if (!state || typeof state.subscribe !== 'function') return undefined
-        const off = state.subscribe(() => force((v) => v + 1))
-        return typeof off === 'function' ? off : undefined
+        let stopped = false
+        let queued = false
+        const scheduleRestore = () => {
+          if (stopped || queued) return
+          const snap = typeof state.getSnapshot === 'function' ? state.getSnapshot() : null
+          const draft = snap && typeof snap.draft === 'string' ? snap.draft : ''
+          if (draft.indexOf('@') === -1 || !draft.includes('clip-')) return
+          queued = true
+          queueMicrotask(() => {
+            queued = false
+            if (!stopped) restoreDraftMentions(input)
+          })
+        }
+        const off = state.subscribe(() => {
+          // Draft edits publish on every keystroke; re-render only when the
+          // capsule list actually changes so typing stays responsive.
+          const key = occEntries(input).map((e) => `${e.name}\u0000${e.label}`).join('\n')
+          if (key !== entryKeyRef.current) force((v) => v + 1)
+          scheduleRestore()
+        })
+        scheduleRestore()
+        return () => {
+          stopped = true
+          if (typeof off === 'function') off()
+        }
       }, [input])
 
       useEffect(() => {
@@ -524,13 +598,8 @@ window.__ModuleLoader__.load({
 
       // Only references still owned by THIS composer's draft are shown. Removing
       // a capsule with Backspace or submitting the draft drops the occurrence.
-      const entries = []
-      const seen = new Set()
-      for (const occ of occOf(input)) {
-        if (!occ || occ.source !== SOURCE || typeof occ.ref !== 'string' || seen.has(occ.ref)) continue
-        seen.add(occ.ref)
-        entries.push({ name: occ.ref, label: ui.labels[occ.ref] || occ.label || occ.ref })
-      }
+      const entries = occEntries(input)
+      entryKeyRef.current = entries.map((e) => `${e.name}\u0000${e.label}`).join('\n')
       const entryKey = entries.map((e) => e.name).join('\n')
       const removeEntry = (name) => {
         const result = removeReference(input, name)
@@ -577,6 +646,465 @@ window.__ModuleLoader__.load({
         ui.toast ? h('div', { className: 'ct-toast', role: 'status' }, ui.toast.text) : null)
     }
 
+    // ---- sent reference: clip-*.txt mention preview ---------------------------------
+    const SENT_NAME_RE = /^clip-\d{8}-\d{6}-[0-9a-f]{4}(?:-\d+)?\.txt$/u
+
+    function sentMentionPath(raw) {
+      return raw.slice(1).replace(/^"|"$/gu, '')
+    }
+
+    /**
+     * Map a clipboard-text span onto detect coordinates (each chip counts as
+     * one placeholder character) so a restored mention can be replaced through
+     * the public insertReference span contract.
+     */
+    function detectSpanFor(input, start, end, draftRev) {
+      const editor = input && input.editor
+      if (!editor || typeof editor.getEditorState !== 'function') return { start, end, draftRev }
+      const state = editor.getEditorState()
+      const nodes = state && state._nodeMap
+      const root = nodes && typeof nodes.get === 'function' ? nodes.get('root') : null
+      if (!root || typeof root.getChildren !== 'function') return { start, end, draftRev }
+      const compute = () => {
+        const segments = []
+        let detect = 0
+        let clipboard = 0
+        const push = (detectLength, clipboardLength) => {
+          segments.push({ detect, clipboard, detectLength, clipboardLength })
+          detect += detectLength
+          clipboard += clipboardLength
+        }
+        const walk = (node) => {
+          const type = typeof node.getType === 'function' ? node.getType() : ''
+          if (type === 'reference-chip' || type === 'command-chip' || type === 'quote') {
+            const text = typeof node.getTextContent === 'function' ? node.getTextContent() : ''
+            push(1, text.length)
+            return
+          }
+          if (typeof node.getChildren === 'function') {
+            for (const kid of node.getChildren()) walk(kid)
+            return
+          }
+          const text = typeof node.getTextContent === 'function' ? node.getTextContent() : ''
+          push(text.length, text.length)
+        }
+        const blocks = root.getChildren()
+        blocks.forEach((block, index) => {
+          if (index > 0) push(1, 1)
+          walk(block)
+        })
+        const map = (offset) => {
+          for (const seg of segments) {
+            const segEnd = seg.clipboard + seg.clipboardLength
+            if (offset > segEnd) continue
+            if (offset === segEnd) return seg.detect + seg.detectLength
+            if (seg.detectLength === seg.clipboardLength) return seg.detect + (offset - seg.clipboard)
+            return null // inside a chip: never rewrite text owned by another node
+          }
+          return detect
+        }
+        const detectStart = map(start)
+        const detectEnd = map(end)
+        if (detectStart === null || detectEnd === null) return null
+        return { start: detectStart, end: detectEnd, draftRev }
+      }
+      // Lexical node reads require an active editor state; calling getChildren
+      // or getTextContent directly outside read() throws.
+      try {
+        return typeof state.read === 'function' ? state.read(compute) : compute()
+      } catch { return null }
+    }
+
+    /**
+     * Rewind fills a sent prompt back as plain text, so snapshot mentions come
+     * back as raw @paths. Restore them to clip-temp capsules: besides matching
+     * the original draft, a bare @path makes DSH's file-reference trigger scan
+     * the directory on every edit around the caret.
+     */
+    function restoreDraftMentions(input) {
+      if (!input || typeof input.insertReference !== 'function') return
+      const state = input.state
+      const snap = state && typeof state.getSnapshot === 'function' ? state.getSnapshot() : null
+      if (!snap || (snap.phase !== 'plain' && snap.phase !== 'claimed') || typeof snap.draft !== 'string') return
+      const draft = snap.draft
+      if (draft.indexOf('@') === -1 || !draft.includes('clip-')) return
+      const occurrences = Array.isArray(snap.occurrences) ? snap.occurrences : []
+      let from = 0
+      for (;;) {
+        const hit = nextSentMention(draft, from)
+        if (hit === undefined) return
+        from = hit.end
+        const overlaps = occurrences.some((occ) => occ && typeof occ.offset === 'number' && typeof occ.length === 'number'
+          && hit.start < occ.offset + occ.length && hit.end > occ.offset)
+        if (overlaps) continue
+        const ref = hit.data.label
+        const span = detectSpanFor(input, hit.start, hit.end, snap.draftRev)
+        if (span === null) continue
+        try {
+          if (input.insertReference({ source: SOURCE, ref, label: ui.labels[ref] || ref, clipboardText: ref }, span)) return
+        } catch { /* keep the literal path when the editor refuses the restore */ }
+        return
+      }
+    }
+
+    /**
+     * Treat a raw snapshot mention as one unit while editing: Backspace at or
+     * inside the path (and Delete at or inside it) removes the whole mention in
+     * a single edit instead of walking character by character through the
+     * expensive @file trigger scan.
+     */
+    function deleteSnapshotMention(input, key) {
+      if (!input) return false
+      const state = input.state
+      const snap = state && typeof state.getSnapshot === 'function' ? state.getSnapshot() : null
+      if (!snap || (snap.phase !== 'plain' && snap.phase !== 'claimed') || typeof snap.draft !== 'string') return false
+      const draft = snap.draft
+      if (draft.indexOf('@') === -1 || !draft.includes('clip-')) return false
+      const actions = input.actions
+      if (!actions || typeof actions.captureInsertion !== 'function' || typeof actions.insertText !== 'function') return false
+      const caret = actions.captureInsertion()
+      if (!caret || caret.draftRev !== snap.draftRev || caret.start !== caret.end) return false
+      const occurrences = Array.isArray(snap.occurrences) ? snap.occurrences : []
+      let from = 0
+      for (;;) {
+        const hit = nextSentMention(draft, from)
+        if (hit === undefined) return false
+        from = hit.end
+        const overlaps = occurrences.some((occ) => occ && typeof occ.offset === 'number' && typeof occ.length === 'number'
+          && hit.start < occ.offset + occ.length && hit.end > occ.offset)
+        if (overlaps) continue
+        const span = detectSpanFor(input, hit.start, hit.end, snap.draftRev)
+        if (span === null) continue
+        const inside = key === 'Backspace'
+          ? caret.start > span.start && caret.start <= span.end
+          : caret.start >= span.start && caret.start < span.end
+        if (!inside) continue
+        return actions.insertText('', { start: span.start, end: span.end, draftRev: snap.draftRev }) === true
+      }
+    }
+
+    /**
+     * Find the next sent @mention whose basename is a snapshot name. Other
+     * mentions are skipped and stay with DSH's native file rule.
+     */
+    function nextSentMention(text, from) {
+      const tokens = /(?<!\S)(@"[^"\n]+"|@[^\s]+)/gu
+      tokens.lastIndex = from
+      for (let match = tokens.exec(text); match !== null; match = tokens.exec(text)) {
+        const endsWithPunctuation = !match[0].startsWith('@"') && /[.,;:!?，。；：！？]$/u.test(match[0])
+        const raw = endsWithPunctuation ? match[0].replace(/[.,;:!?，。；：！？]+$/u, '') : match[0]
+        if (raw.length <= 1) continue
+        const path = sentMentionPath(raw)
+        const label = path.split(/[\\/]/u).filter(Boolean).at(-1) || ''
+        if (!SENT_NAME_RE.test(label)) continue
+        return { start: match.index, end: match.index + raw.length, data: { path, label } }
+      }
+      return undefined
+    }
+
+    const sentRule = {
+      id: SOURCE,
+      order: 30,
+      match(text, from) {
+        const candidate = nextSentMention(text, from)
+        return candidate === undefined ? undefined : { id: SOURCE, ...candidate }
+      },
+    }
+
+    // Rebuild DSH's native file address so a sent snapshot mention can be
+    // opened in the right sidebar exactly like a normal @file reference.
+    function encodeSegment(segment) { return encodeURIComponent(segment).replace(/%3A/giu, ':') }
+    function fileAddressFor(sessionId, file) {
+      const normalized = String(file || '').replace(/\\/gu, '/').replace(/^(?:\.\/)+/u, '')
+      const encoded = normalized.split('/').map(encodeSegment).join('/')
+      return `dsh-resource://file/session/${encodeSegment(sessionId)}/${encoded}`
+    }
+
+    function ClipReference({ node, raw, interactive, openFile, useContextMenu, sessionId }) {
+      const { path, label } = node.data
+      let contextMenuProps = {}
+      if (interactive && typeof useContextMenu === 'function') {
+        try {
+          const { getTriggerProps } = useContextMenu()
+          contextMenuProps = getTriggerProps(() => ({ kind: 'file', value: { sessionId, path } })) || {}
+        } catch { contextMenuProps = {} }
+      }
+      const [, force] = useState(0)
+      const [pos, setPos] = useState(null)
+      const anchorRef = useRef(null)
+      const cardRef = useRef(null)
+      const openTimer = useRef(0)
+      const closeTimer = useRef(0)
+      const pointer = useRef({ x: 0, y: 0, seen: false })
+
+      useEffect(() => subscribe(() => force((v) => v + 1)), [])
+      useEffect(() => () => {
+        clearTimeout(openTimer.current)
+        clearTimeout(closeTimer.current)
+        // The store is shared: an instance that goes away (streaming
+        // re-render, virtualized row) must not leave a preview behind for a
+        // different row to inherit.
+        if (ui.sent && ui.sent.path === path) emit({ sent: null })
+      }, [path])
+
+      // The open preview lives in the shared ui store, not in component state:
+      // a streaming message re-renders (and may remount) this node, and a
+      // local open flag would be thrown away, closing the card right after it
+      // appeared. One global record also means only one preview is open.
+      const view = ui.sent && ui.sent.path === path ? ui.sent : null
+      const open = !!(view && view.open)
+      // Non-interactive renders (the sending-queue preview) never own the card:
+      // only one visible instance of a snapshot draws the portal.
+      const showsCard = interactive === true && open
+      const openNow = () => !!(ui.sent && ui.sent.path === path && ui.sent.open)
+      const setSent = (patch) => {
+        const base = ui.sent && ui.sent.path === path ? ui.sent : { path, raw }
+        emit({ sent: { ...base, ...patch } })
+      }
+
+      const closeNow = () => {
+        clearTimeout(openTimer.current)
+        clearTimeout(closeTimer.current)
+        openTimer.current = 0
+        closeTimer.current = 0
+        setPos(null)
+        if (ui.sent && ui.sent.path === path) emit({ sent: null })
+      }
+
+      const openInSidebar = () => {
+        if (typeof openFile !== 'function') return
+        try { openFile(path) } catch { /* native chip handles its own failure UI */ }
+        closeNow()
+      }
+
+      const load = () => {
+        const seq = ((ui.sent && ui.sent.seq) || 0) + 1
+        setPos(null)
+        emit({ sent: { path, raw, seq, open: true, status: 'loading', text: '', chars: 0, error: '' } })
+        const current = () => !!(ui.sent && ui.sent.path === path && ui.sent.seq === seq && ui.sent.open)
+        ;(async () => {
+          try {
+            // Refreshing the directory is best-effort: the read route itself
+            // validates the snapshot name and only ever reads inside saveDir,
+            // so a stale or unavailable directory listing must not block the
+            // hover preview.
+            await refresh()
+            if (!current()) return
+            const d = await post('/api-clip-temp/read', { name: label })
+            if (!current()) return
+            setSent({ status: 'ok', text: d.text, chars: charsOf(d.text), error: '' })
+          } catch (e) {
+            if (!current()) return
+            setSent({ status: 'error', text: '', chars: 0, error: e.message })
+          }
+        })()
+      }
+
+      // Hover is tracked by pointer position instead of enter/leave pairs:
+      // a re-render, a scroll or a layout shift under the cursor fires a
+      // synthetic pointerleave, which used to start the close timer while the
+      // cursor was still on the mention. Geometry keeps the card open whenever
+      // the cursor is over the mention or the card itself.
+      const insideRects = (pad = 10) => {
+        const p = pointer.current
+        if (!p.seen) return false
+        const hit = (el) => {
+          if (!el || typeof el.getBoundingClientRect !== 'function') return false
+          const r = el.getBoundingClientRect()
+          return p.x >= r.left - pad && p.x <= r.right + pad && p.y >= r.top - pad && p.y <= r.bottom + pad
+        }
+        return hit(anchorRef.current) || hit(cardRef.current)
+      }
+
+      /**
+       * Is the cursor still on the mention or the card? A re-render, a scroll
+       * or a layout shift can deliver a synthetic pointerleave while the
+       * cursor never moved, and closing on that is what made the preview flash
+       * and vanish. Geometry from the last pointer position answers first; the
+       * browser's own :hover state is the fallback when no move was observed.
+       */
+      const hovering = () => {
+        if (insideRects()) return true
+        const isHovered = (el) => {
+          if (!el || typeof el.matches !== 'function') return false
+          try { return el.matches(':hover') } catch { return false }
+        }
+        return isHovered(anchorRef.current) || isHovered(cardRef.current)
+      }
+
+      const cancelClose = () => {
+        clearTimeout(closeTimer.current)
+        closeTimer.current = 0
+      }
+      const rememberPointer = (e) => {
+        if (typeof e.clientX !== 'number') return
+        pointer.current = { x: e.clientX, y: e.clientY, seen: true }
+      }
+      const armOpen = (delay) => {
+        cancelClose()
+        if (openNow() || openTimer.current) return
+        openTimer.current = setTimeout(() => { openTimer.current = 0; load() }, delay)
+      }
+      const armClose = () => {
+        clearTimeout(openTimer.current)
+        openTimer.current = 0
+        if (!openNow() || closeTimer.current) return
+        closeTimer.current = setTimeout(() => {
+          closeTimer.current = 0
+          // The pointer may have come back (or never really left): keep the
+          // card instead of closing under the cursor.
+          if (hovering()) return
+          closeNow()
+        }, 260)
+      }
+
+      useEffect(() => {
+        const onMove = (e) => {
+          // Nothing pending and nothing open: the anchor's own pointer events
+          // start the preview, so ordinary mouse movement costs no layout work.
+          if (!openNow() && !openTimer.current) return
+          pointer.current = { x: e.clientX, y: e.clientY, seen: true }
+          if (!openNow()) {
+            if (insideRects()) cancelClose()
+            return
+          }
+          if (hovering()) { cancelClose(); return }
+          if (!closeTimer.current) armClose()
+        }
+        const onLeave = () => { pointer.current = { ...pointer.current, seen: false }; armClose() }
+        document.addEventListener('pointermove', onMove, true)
+        document.addEventListener('pointerleave', onLeave, true)
+        return () => {
+          document.removeEventListener('pointermove', onMove, true)
+          document.removeEventListener('pointerleave', onLeave, true)
+        }
+      }, [])
+
+      useEffect(() => {
+        if (!open) return undefined
+        const onDown = (e) => {
+          if (anchorRef.current && anchorRef.current.contains(e.target)) return
+          if (cardRef.current && cardRef.current.contains(e.target)) return
+          closeNow()
+        }
+        const onKey = (e) => { if (e.key === 'Escape') closeNow() }
+        document.addEventListener('pointerdown', onDown, true)
+        window.addEventListener('keydown', onKey)
+        return () => {
+          document.removeEventListener('pointerdown', onDown, true)
+          window.removeEventListener('keydown', onKey)
+        }
+      }, [open])
+
+      useLayoutEffect(() => {
+        if (!open) return undefined
+        const place = () => {
+          const anchor = anchorRef.current
+          const card = cardRef.current
+          if (!anchor || !card) return
+          if (anchor.closest('[inert], [hidden]') !== null) { closeNow(); return }
+          const rect = anchor.getBoundingClientRect()
+          const margin = 8
+          const gap = 8
+          const belowSpace = window.innerHeight - rect.bottom - gap - margin
+          const aboveSpace = rect.top - gap - margin
+          const below = belowSpace >= aboveSpace
+          const maxHeight = Math.max(120, Math.min(360, below ? belowSpace : aboveSpace))
+          const width = Math.max(220, Math.min(520, window.innerWidth - margin * 2))
+          const left = Math.max(margin, Math.min(rect.left, window.innerWidth - width - margin))
+          card.style.maxHeight = `${maxHeight}px`
+          const height = Math.min(card.offsetHeight, maxHeight)
+          const top = below ? rect.bottom + gap : Math.max(margin, rect.top - gap - height)
+          setPos({ left, top, width, maxHeight })
+        }
+        place()
+        window.addEventListener('scroll', place, true)
+        window.addEventListener('resize', place)
+        return () => {
+          window.removeEventListener('scroll', place, true)
+          window.removeEventListener('resize', place)
+        }
+      }, [open, view && view.status, view && view.text, view && view.error])
+
+      const anchorProps = {
+        ref: anchorRef,
+        className: 'ct-sent-ref',
+        tabIndex: 0,
+        title: interactive ? `${raw} · 悬停预览，点击在侧边栏打开` : `${raw} · 悬停预览`,
+        'aria-label': `临时文本 ${label}，悬停或聚焦预览`,
+        'data-ct-sent-ref': SOURCE,
+        onPointerEnter: (e) => {
+          if (e.pointerType === 'touch') return
+          rememberPointer(e)
+          armOpen(450)
+        },
+        onPointerOver: (e) => {
+          if (e.pointerType === 'touch') return
+          rememberPointer(e)
+          if (!openNow()) armOpen(450)
+        },
+        onPointerLeave: () => {
+          // Leaving before the delay cancels the pending open. An open card is
+          // only closed once the pointer is verifiably outside the mention and
+          // the card, so a synthetic leave from a re-render keeps it open.
+          clearTimeout(openTimer.current)
+          openTimer.current = 0
+          if (openNow() && !insideRects(0) && !hovering()) armClose()
+        },
+        onFocus: (e) => {
+          try {
+            if (!e.target.matches || e.target.matches(':focus-visible')) armOpen(0)
+          } catch {
+            armOpen(0)
+          }
+        },
+        onBlur: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) armClose() },
+        onKeyDown: (e) => { if (e.key === 'Escape') closeNow() },
+      }
+      const anchorChildren = [
+        h('span', { key: 'prefix', className: 'ct-sent-at' }, '@'),
+        h('span', { key: 'label' }, label),
+      ]
+      const anchor = interactive && typeof openFile === 'function'
+        ? h('button', { type: 'button', ...contextMenuProps, ...anchorProps, className: `${anchorProps.className} ct-sent-button`, onClick: openInSidebar }, anchorChildren)
+        : h('span', { ...contextMenuProps, ...anchorProps }, anchorChildren)
+
+      let card = null
+      if (showsCard) {
+        let body
+        let foot
+        if (view.status === 'ok') {
+          body = h('pre', { className: 'ct-sent-body' }, view.text)
+          foot = '原样预览 · 内容来自临时 TXT'
+        } else if (view.status === 'error') {
+          body = h('div', { className: 'ct-sent-body ct-sent-placeholder' }, `无法读取这份临时文本：${view.error}`)
+          foot = '文件可能已过期、被移除，或不在当前临时目录'
+        } else {
+          body = h('div', { className: 'ct-sent-body ct-sent-placeholder' }, '正在读取临时文本…')
+          foot = '正在加载…'
+        }
+        const style = pos
+          ? { left: `${pos.left}px`, top: `${pos.top}px`, width: `${pos.width}px`, maxHeight: `${pos.maxHeight}px`, visibility: 'visible' }
+          : { left: '0px', top: '0px', width: '320px', maxHeight: '360px', visibility: 'hidden' }
+        card = createPortal(h('div', {
+          ref: cardRef,
+          className: 'ct-sent-card',
+          role: 'dialog',
+          'aria-label': '临时文本预览',
+          'data-ct-sent-preview': SOURCE,
+          style,
+          onPointerEnter: cancelClose,
+        },
+          h('div', { className: 'ct-sent-head' },
+            h('span', { className: 'ct-sent-name', title: label }, label),
+            view.status === 'ok' ? h('span', { className: 'ct-sent-count' }, `${view.chars} 字`) : null),
+          body,
+          h('div', { className: 'ct-sent-foot' }, foot)), document.body)
+      }
+
+      return h(React.Fragment, null, anchor, card)
+    }
+
     // ---- reference source: serialize + chip click → editor ---------------------------
     const source = {
       trigger: '@',
@@ -604,27 +1132,30 @@ window.__ModuleLoader__.load({
     }
 
     const name = 'dsh-clip-temp'
-    const inject = ['slots', 'inputTriggers']
+    const inject = ['slots', 'inputTriggers', 'sidebarRight']
 
     function apply(ctx) {
       const inputTriggers = ctx.get('inputTriggers')
+      const sidebarRight = ctx.get('sidebarRight')
       if (inputTriggers && typeof inputTriggers.registerSource === 'function') {
         ctx.effect(() => inputTriggers.registerSource(source), 'clip-temp: reference source')
       }
       ctx.effect(() => {
         document.addEventListener('paste', handlePaste, true)
+        document.addEventListener('keydown', handleKeyDown, true)
         const cleanStyle = () => {
           const style = document.getElementById('ct-style')
           if (style) style.remove()
         }
         return () => {
           document.removeEventListener('paste', handlePaste, true)
+          document.removeEventListener('keydown', handleKeyDown, true)
           composers.clear()
           cleanStyle()
         }
       }, 'clip-temp: paste bridge')
-      ctx.inject(['slots', 'sessions', 'conversation'], (scope) => {
-        const { slots, sessions, conversation } = scope
+      ctx.inject(['slots', 'sessions', 'conversation', 'uiConversation'], (scope) => {
+        const { slots, sessions, conversation, uiConversation } = scope
         slots.inject('conversation.input.overlay', () => slots.register({
           name: 'conversation.input.overlay',
           id: 'dsh-clip-temp',
@@ -638,6 +1169,19 @@ window.__ModuleLoader__.load({
             return { sessionId, input }
           },
         }, Anchor))
+        scope.effect(() => uiConversation.userText.register(sentRule), 'clip-temp: sent reference rule')
+        slots.inject('conversation.user.text.node', () => slots.register({
+          name: 'conversation.user.text.node',
+          key: SOURCE,
+          priority: 100,
+          inject: (sessionId) => ({
+            sessionId,
+            openFile: (file) => {
+              if (!sidebarRight || typeof sidebarRight.openResource !== 'function') return
+              sidebarRight.openResource(fileAddressFor(sessionId, file))
+            },
+          }),
+        }, ClipReference))
       })
     }
 
