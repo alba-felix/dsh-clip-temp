@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Clipboard Temp TXT",
-    "description": "Long clipboard text above the threshold is saved as a TXT snapshot in the OS temporary directory, shown as a draft capsule for preview and editing, and sent as a native file mention."
+    "description": "Saves long pasted text above the threshold as a local TXT snapshot, shows it as an editable draft capsule, and sends it as a native file mention. Everything stays on your machine."
   }
 }

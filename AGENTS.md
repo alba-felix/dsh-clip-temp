@@ -18,7 +18,10 @@ This is a standalone package-root DSH plugin bundle. DSH loads the Host half fro
 | `docs/DETAIL.md` | Behavior, identifiers, routes, data model, compatibility and verification record |
 | `locale/*.json` | Chinese and English display metadata |
 | `icon.svg` | Plugin icon |
+| `assets/screenshots/` | Marketplace and README UI screenshots |
 | `tests/smoke.mjs` | Bounded, isolated Host API smoke test |
+| `tests/client.mjs` | Client rule/slot registration and cleanup checks with a minimal Host stand-in |
+| `tests/ui.mjs` | jsdom + React interaction checks for the paste boundary and sent snapshot preview |
 | `README.md`, `CHANGELOG.md`, `LICENSE` | User docs, release notes, MIT license |
 
 ## Invariants
@@ -32,7 +35,7 @@ This is a standalone package-root DSH plugin bundle. DSH loads the Host half fro
 - Leaving a draft capsule via `×` does not delete the TXT. The `×` removes one reference node and one separator space without replacing the rest of the draft.
 - Keep the package portable: no developer-machine root in the bundle config, no bundled dependencies, no external network calls. Runtime `rootDir` defaults to `os.tmpdir()` and `dir` defaults to empty.
 - Keep both installation forms working: DSH CLI `dsh plugin --profile <name> add <local checkout>` (package-root `link:` dependency) and, once published by the maintainer, `dsh plugin --profile <name> add dsh-clip-temp` from npm. Keep runtime files in the `files`/`exports` manifest and never require install scripts or manual profile edits.
-- Do not edit the old profile-local source as part of repository work. The authoritative copy is this repository.
+- The authoritative copy is this repository; do not maintain or edit copies under DSH profile folders.
 - When editing `client.js`, keep the factory free of top-level transforms: the host's module loader injects the browser-side dependencies.
 
 ## Checks before committing
@@ -41,9 +44,10 @@ This is a standalone package-root DSH plugin bundle. DSH loads the Host half fro
 node --check index.js
 node --check client.js
 node tests/smoke.mjs
+node tests/client.mjs
 npm pack --dry-run
 ```
 
-The smoke test mocks the DSH Host context and cleans its own temp directory; it is not a substitute for a live DSH reload. Any UI or client change should also be inspected in the running DSH instance (icon, composer paste, capsule removal, editing and sent file chip) where the environment permits.
+For client changes, also run `npm ci` and `node tests/ui.mjs`. The UI test requires Node 20+ and the pinned devDependencies; the browser still receives React and ReactDOM from DSH. The tests mock the Host and clean their own temp directories; they are not a substitute for a live DSH reload. Any UI or client change should also be inspected in the running DSH instance (icon, composer paste, capsule removal, editing and sent mention chip/preview) where the environment permits.
 
 Update `docs/DETAIL.md` and `CHANGELOG.md` when behavior, manifest fields, compatibility, or data formats change. Keep the README user-facing and the DETAIL file implementation-focused.
