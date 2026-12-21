@@ -29,9 +29,10 @@ async function checkManifest() {
   assert.equal(hostPlugin.name, 'dsh-clip-temp')
   assert.equal(typeof hostPlugin.apply, 'function')
 
-  for (const relative of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'locale/en.json', 'locale/zh.json', 'README.md', 'CHANGELOG.md', 'LICENSE', 'docs/DETAIL.md', 'assets/screenshots/01-paste-capsule.png', 'assets/screenshots/02-sent-mention-preview.png', 'assets/screenshots/03-edit-snapshot.png']) {
+  for (const relative of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'locale/en.json', 'locale/zh.json', 'screenshots.json', 'README.md', 'CHANGELOG.md', 'LICENSE', 'docs/DETAIL.md', 'assets/screenshots/01-paste-capsule.png', 'assets/screenshots/02-sent-mention-preview.png', 'assets/screenshots/03-edit-snapshot.png']) {
     await fs.access(path.join(repoRoot, relative))
   }
+  assert.ok(pkg.files.includes('screenshots.json'), 'marketplace screenshot manifest is included in the published package')
   assert.ok(pkg.files.includes('assets/screenshots/*.png'), 'marketplace screenshots are included in the published package')
   const patch = await fs.readFile(path.join(repoRoot, 'cordis.patch.yml'), 'utf8')
   assert.match(patch, /id: dsh-clip-temp/)

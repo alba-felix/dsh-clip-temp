@@ -106,6 +106,7 @@ Paths are resolved at runtime per user. No developer-machine path is required, a
 | `cordis.patch.yml` | DSH bundle patch inserting the `dsh-clip-temp` plugin row |
 | `locale/zh.json`, `locale/en.json` | Plugin Manager display title and description |
 | `icon.svg` | Transparent clipboard icon |
+| `screenshots.json` | Marketplace screenshot manifest pointing at the PNG files |
 | `assets/screenshots/` | Marketplace and README UI screenshots |
 | `docs/DETAIL.md` | Behavior, identifiers, routes, data model, verification details |
 | `tests/smoke.mjs` | Isolated Host API smoke test, no third-party dependencies |
